@@ -45,7 +45,7 @@ Set `VLLM_PROVIDER_ID` to the relevant Pi provider ID when other providers are c
 ## How to run the tests
 
 ```bash
-npm test                 # 22 hermetic tests; no network or browser
+npm test                 # 23 hermetic tests; no network or browser
 npm run typecheck        # strict TypeScript, no emit
 scripts/gate.sh          # full REAL gate
 ```
@@ -57,6 +57,7 @@ The browser tier is intentionally not applicable: this is a terminal Pi extensio
 - **Server metrics and request metrics are separate.** vLLM's live counters are aggregate; Pi's request events are per-request. Combining them without labels would produce plausible but false attribution. The UI says `server`, `server total`, `server computed`, `request`, `request est.`, `client`, or `vLLM` as appropriate.
 - **Computed prefill is preferred over total prompt tokens.** `vllm:prompt_tokens_by_source_total{source="local_compute"}` excludes cached/transferred tokens. Older servers fall back to `vllm:prompt_tokens_total`, which is labelled `server total` rather than being presented as equivalent compute throughput.
 - **Cache knowledge is explicit.** Per-request cache display uses Pi `usage.cacheRead` or raw vLLM `prompt_tokens_details.cached_tokens`. Pi normalizes a missing `cacheRead` to zero, so a normalized zero alone is not treated as proof of a miss. Missing details display `cache unknown`; explicit raw zero displays `cache miss`. A high client-TTFT rate is never used as a cache-hit signal.
+- **Prefill display is deliberately simple.** During prefill, show only `Prefill`; do not display a live prefill speed, including `0.0 tok/s` or `no counter delta`. Final per-request prefill metrics remain separate. True live per-request prefill still requires instrumentation.
 - **Generation is not called pure decode.** vLLM's `vllm:generation_tokens_total` can include the first token emitted during prefill and has no dedicated live decode-only counterpart in the inspected source. It is displayed as `generation ... (server)`. Per-request decode uses output usage and decode timings instead.
 - **Continuous usage is opt-in.** `VLLM_CONTINUOUS_USAGE=1` requests cumulative usage on output chunks where supported. It improves live per-request decode accounting but does not provide prefill progress and may be unsupported by older vLLM versions. Explicit caller choices for `include_usage` are preserved.
 - **No build step for the extension.** Pi loads `src/index.ts` directly. `tsx` is a development test runner and `tsc` is a development typechecker; host-provided Pi SDKs remain peer dependencies with the `*` range required by Pi package documentation.

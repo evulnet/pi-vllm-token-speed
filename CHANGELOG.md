@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add per-request cache hit, cache miss, and cache unknown display using provider usage details.
+- Show `Prefill` without a live speed during the prefill phase.
 
 ## 0.1.0
 

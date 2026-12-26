@@ -19,17 +19,9 @@ function formatCount(value: number): string {
 export function formatLiveStatus(
   state: RequestState,
   serverRates: ServerRates | undefined,
-  now: number,
+  _now: number,
 ): string {
-  if (state.phase === "prefill") {
-    const rate = serverRates?.prefill;
-    if (rate !== undefined) {
-      const basis = serverRates?.prefillSource === "computed" ? "server computed" : "server total";
-      return `prefill ${formatRate(rate)} tok/s (${basis})`;
-    }
-    if (state.metricsError) return "prefill: metrics unavailable";
-    return `prefill: ${((now - state.startedAt) / 1000).toFixed(1)}s (waiting for metrics)`;
-  }
+  if (state.phase === "prefill") return "Prefill";
 
   if (state.phase === "done") return "request complete";
 

@@ -4,7 +4,7 @@ A Pi Coding Agent extension for showing vLLM prefill and generation statistics i
 
 ## What it does
 
-- While Pi is waiting for the first output, polls vLLM's `/metrics` endpoint and shows server-wide prefill throughput in the working row and footer.
+- While Pi is waiting for the first output, polls vLLM's `/metrics` endpoint and shows only `Prefill` in the working row and footer.
 - During output, shows per-request decode throughput when cumulative provider usage is available. If only delta estimates are available, the value is prefixed with `~` and labelled `request est.`.
 - Shows vLLM's server generation counter separately as `generation ... (server)`. It is not labelled as a pure decode-only measurement.
 - At the end of an assistant message, shows final per-request prefill and decode rates. vLLM request metrics are used when present; otherwise client-observed timings are marked with `~` and `client`.
@@ -15,7 +15,7 @@ A Pi Coding Agent extension for showing vLLM prefill and generation statistics i
 
 | Measurement | Source | Display meaning |
 |---|---|---|
-| Live prefill | `vllm:prompt_tokens_by_source_total{source="local_compute"}`, falling back to `vllm:prompt_tokens_total` | Server-wide computed prefill, or total prompt tokens when the by-source metric is unavailable |
+| Live prefill | `vllm:prompt_tokens_by_source_total{source="local_compute"}`, falling back to `vllm:prompt_tokens_total` | `Prefill` label only; no live prefill speed is displayed |
 | Live generation | `vllm:generation_tokens_total` | Server-wide generated tokens; vLLM can include the first token produced during prefill |
 | Live per-request decode | Pi deltas plus normalized or continuous usage | Request decode rate; estimated when provider usage is unavailable |
 | Final per-request prefill | Final prompt usage and vLLM `time_to_first_token_ms`, or client TTFT | Computed prompt tokens per second; client-derived values are estimates |
@@ -23,6 +23,8 @@ A Pi Coding Agent extension for showing vLLM prefill and generation statistics i
 | Per-request cache | Pi `usage.cacheRead` or raw `prompt_tokens_details.cached_tokens` | Cache hit/miss/unknown; a high TTFT rate alone is not treated as a hit |
 
 vLLM's live metrics are aggregated across requests. They do not identify an individual request's prefill progress. This extension therefore does **not** claim a live per-request prefill tok/s value. A true live per-request measurement would require additional vLLM instrumentation.
+
+During prefill, the live row shows only `Prefill`; it does not display a live prefill tok/s value. Final per-request prefill rates are shown after completion when available.
 
 Per-request cache detection depends on provider usage details. Current vLLM source may require `--enable-prompt-tokens-details` for `prompt_tokens_details.cached_tokens`; this plugin does not change or restart the server. Missing details are shown as `cache unknown`, not as a cache miss.
 
@@ -75,7 +77,7 @@ If no provider or model filter is set, the extension considers OpenAI-compatible
 
 ```bash
 npm install --ignore-scripts
-npm test                 # 22 hermetic tests, no network or browser
+npm test                 # 23 hermetic tests, no network or browser
 npm run typecheck        # strict TypeScript check
 scripts/gate.sh          # full project gate
 ```

@@ -10,7 +10,7 @@ test("tracks client request statistics and restores the working indicator", () =
   const controller = new VllmTokenSpeedController(testConfig(), () => now);
 
   controller.handleTurnStart(ctx);
-  assert.equal(statuses.get(STATUS_KEY), "prefill: 0.0s (waiting for metrics)");
+  assert.equal(statuses.get(STATUS_KEY), "Prefill");
   now = 1000;
   controller.handleBeforeProviderRequest({ payload: { stream: true } }, ctx);
   now = 2000;
@@ -68,7 +68,7 @@ test("uses raw vLLM metrics for final request statistics", () => {
   assert.doesNotMatch(final, /~/);
 });
 
-test("does not invent a prefill rate when metrics are unavailable", () => {
+test("shows Prefill without a rate when metrics are unavailable", () => {
   let now = 0;
   const { ctx, statuses } = fakeContext();
   const controller = new VllmTokenSpeedController(testConfig(), () => now);
@@ -77,7 +77,7 @@ test("does not invent a prefill rate when metrics are unavailable", () => {
   now = 1234;
   controller.handleBeforeProviderRequest({ payload: { stream: true } }, ctx);
   const status = statuses.get(STATUS_KEY) ?? "";
-  assert.match(status, /1\.2s/);
+  assert.equal(status, "Prefill");
   assert.doesNotMatch(status, /tok\/s/);
 });
 
@@ -93,7 +93,7 @@ test("continuous usage is opt-in and explicit options are preserved", () => {
   assert.equal(result.stream_options.continuous_usage_stats, true);
 });
 
-test("polls vLLM metrics and renders the server prefill rate", async () => {
+test("polls vLLM metrics and shows Prefill during prefill", async () => {
   let now = 0;
   let calls = 0;
   const { ctx, statuses } = fakeContext();
@@ -116,11 +116,11 @@ test("polls vLLM metrics and renders the server prefill rate", async () => {
   try {
     controller.handleTurnStart(ctx);
     const deadline = Date.now() + 500;
-    while (!statuses.get(STATUS_KEY)?.includes("prefill 100 tok/s (server total)")) {
+    while (calls < 2) {
       if (Date.now() > deadline) assert.fail("timed out waiting for server metrics");
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    assert.match(statuses.get(STATUS_KEY) ?? "", /prefill 100 tok\/s \(server total\)/);
+    assert.equal(statuses.get(STATUS_KEY), "Prefill");
   } finally {
     controller.handleSessionShutdown(ctx);
   }
