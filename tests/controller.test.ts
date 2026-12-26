@@ -31,6 +31,7 @@ test("tracks client request statistics and restores the working indicator", () =
   const final = statuses.get(STATUS_KEY);
   assert.match(final ?? "", /prefill tok\/s \(client TTFT\)/);
   assert.match(final ?? "", /decode tok\/s \(client\)/);
+  assert.match(final ?? "", /cache hit 20\/100 prompt tok \(20\.0%\)/);
   assert.equal(working.at(-1), undefined);
 });
 

@@ -8,6 +8,7 @@ A Pi Coding Agent extension for showing vLLM prefill and generation statistics i
 - During output, shows per-request decode throughput when cumulative provider usage is available. If only delta estimates are available, the value is prefixed with `~` and labelled `request est.`.
 - Shows vLLM's server generation counter separately as `generation ... (server)`. It is not labelled as a pure decode-only measurement.
 - At the end of an assistant message, shows final per-request prefill and decode rates. vLLM request metrics are used when present; otherwise client-observed timings are marked with `~` and `client`.
+- Reports per-request `cache hit`, `cache miss`, or `cache unknown` when prompt usage is available. Cache hits include cached/total prompt tokens and the percentage.
 - Restores Pi's normal working message and clears its status on shutdown.
 
 ## Measurement semantics
@@ -19,8 +20,11 @@ A Pi Coding Agent extension for showing vLLM prefill and generation statistics i
 | Live per-request decode | Pi deltas plus normalized or continuous usage | Request decode rate; estimated when provider usage is unavailable |
 | Final per-request prefill | Final prompt usage and vLLM `time_to_first_token_ms`, or client TTFT | Computed prompt tokens per second; client-derived values are estimates |
 | Final per-request decode | Final output usage and vLLM `generation_time_ms` / `mean_itl_ms`, or client timestamps | Decode rate; client-derived values are estimates |
+| Per-request cache | Pi `usage.cacheRead` or raw `prompt_tokens_details.cached_tokens` | Cache hit/miss/unknown; a high TTFT rate alone is not treated as a hit |
 
 vLLM's live metrics are aggregated across requests. They do not identify an individual request's prefill progress. This extension therefore does **not** claim a live per-request prefill tok/s value. A true live per-request measurement would require additional vLLM instrumentation.
+
+Per-request cache detection depends on provider usage details. Current vLLM source may require `--enable-prompt-tokens-details` for `prompt_tokens_details.cached_tokens`; this plugin does not change or restart the server. Missing details are shown as `cache unknown`, not as a cache miss.
 
 ## Requirements
 
@@ -71,7 +75,7 @@ If no provider or model filter is set, the extension considers OpenAI-compatible
 
 ```bash
 npm install --ignore-scripts
-npm test                 # 19 hermetic tests, no network or browser
+npm test                 # 22 hermetic tests, no network or browser
 npm run typecheck        # strict TypeScript check
 scripts/gate.sh          # full project gate
 ```
@@ -82,6 +86,7 @@ There is no browser tier because this is a terminal extension, not a web app. Th
 
 - Live server metrics include other clients and requests. Use `VLLM_MODEL_NAME` and avoid concurrent traffic when interpreting them as request-specific.
 - Live per-request prefill tok/s is unavailable without vLLM server instrumentation. Client TTFT is shown only as an estimate.
+- Per-request cache detection depends on provider usage details; missing details display `cache unknown`.
 - The server generation counter is not a dedicated decode-only counter.
 - Continuous usage support depends on the vLLM version. Leave `VLLM_CONTINUOUS_USAGE=0` for older servers.
 - The working-message API is global to Pi. This extension restores the default message when finished; it does not preserve a custom message set by another extension.

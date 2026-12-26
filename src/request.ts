@@ -36,6 +36,8 @@ export interface RequestSummary {
   outputTokens: number;
   outputFromProvider: boolean;
   prefillTokens: number;
+  promptTokens: number;
+  cachedPromptTokens?: number;
 }
 
 export function createRequestState(
@@ -87,7 +89,9 @@ export function observeRawData(state: RequestState, data: unknown, now: number):
     const promptTokens = finiteNumber(usage.prompt_tokens);
     const outputTokens = finiteNumber(usage.completion_tokens);
     const details = record(usage.prompt_tokens_details);
-    const cachedTokens = finiteNumber(details?.cached_tokens);
+    const cachedTokens = finiteNumber(details?.cached_tokens) ??
+      finiteNumber(usage.prompt_cache_hit_tokens) ??
+      finiteNumber(usage.cached_tokens);
     if (promptTokens !== undefined) state.promptTokens = promptTokens;
     if (cachedTokens !== undefined) state.cachedPromptTokens = cachedTokens;
     if (outputTokens !== undefined) state.providerOutputTokens = outputTokens;
@@ -122,8 +126,12 @@ export function observeMessageUsage(
   const cacheRead = finiteNumber(usage.cacheRead);
   const cacheWrite = finiteNumber(usage.cacheWrite);
   if (input !== undefined || cacheRead !== undefined || cacheWrite !== undefined) {
-    state.promptTokens = (input ?? 0) + (cacheRead ?? 0) + (cacheWrite ?? 0);
-    state.cachedPromptTokens = cacheRead ?? 0;
+    // Pi normalizes a missing cacheRead to zero. Only a positive normalized
+    // value or an explicit raw cached_tokens value establishes cache knowledge.
+    const positiveCacheRead = cacheRead !== undefined && cacheRead > 0 ? cacheRead : undefined;
+    const knownCached = positiveCacheRead ?? state.cachedPromptTokens;
+    state.promptTokens = (input ?? 0) + (knownCached ?? 0) + (cacheWrite ?? 0);
+    if (positiveCacheRead !== undefined) state.cachedPromptTokens = positiveCacheRead;
   }
   if (output !== undefined && (final || output > 0)) {
     state.providerOutputTokens = output;
@@ -214,5 +222,7 @@ export function summarizeRequest(state: RequestState): RequestSummary {
     outputTokens,
     outputFromProvider,
     prefillTokens: computedPromptTokens,
+    promptTokens,
+    cachedPromptTokens: state.cachedPromptTokens,
   };
 }

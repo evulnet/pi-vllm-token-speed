@@ -45,7 +45,7 @@ Set `VLLM_PROVIDER_ID` to the relevant Pi provider ID when other providers are c
 ## How to run the tests
 
 ```bash
-npm test                 # 19 hermetic tests; no network or browser
+npm test                 # 22 hermetic tests; no network or browser
 npm run typecheck        # strict TypeScript, no emit
 scripts/gate.sh          # full REAL gate
 ```
@@ -56,6 +56,7 @@ The browser tier is intentionally not applicable: this is a terminal Pi extensio
 
 - **Server metrics and request metrics are separate.** vLLM's live counters are aggregate; Pi's request events are per-request. Combining them without labels would produce plausible but false attribution. The UI says `server`, `server total`, `server computed`, `request`, `request est.`, `client`, or `vLLM` as appropriate.
 - **Computed prefill is preferred over total prompt tokens.** `vllm:prompt_tokens_by_source_total{source="local_compute"}` excludes cached/transferred tokens. Older servers fall back to `vllm:prompt_tokens_total`, which is labelled `server total` rather than being presented as equivalent compute throughput.
+- **Cache knowledge is explicit.** Per-request cache display uses Pi `usage.cacheRead` or raw vLLM `prompt_tokens_details.cached_tokens`. Pi normalizes a missing `cacheRead` to zero, so a normalized zero alone is not treated as proof of a miss. Missing details display `cache unknown`; explicit raw zero displays `cache miss`. A high client-TTFT rate is never used as a cache-hit signal.
 - **Generation is not called pure decode.** vLLM's `vllm:generation_tokens_total` can include the first token emitted during prefill and has no dedicated live decode-only counterpart in the inspected source. It is displayed as `generation ... (server)`. Per-request decode uses output usage and decode timings instead.
 - **Continuous usage is opt-in.** `VLLM_CONTINUOUS_USAGE=1` requests cumulative usage on output chunks where supported. It improves live per-request decode accounting but does not provide prefill progress and may be unsupported by older vLLM versions. Explicit caller choices for `include_usage` are preserved.
 - **No build step for the extension.** Pi loads `src/index.ts` directly. `tsx` is a development test runner and `tsc` is a development typechecker; host-provided Pi SDKs remain peer dependencies with the `*` range required by Pi package documentation.
@@ -69,6 +70,7 @@ The browser tier is intentionally not applicable: this is a terminal Pi extensio
 4. Stop late metric callbacks after cleanup. `HTTP errors are reported and stop suppresses late callbacks` covers the poller lifecycle.
 5. Restore UI state on shutdown. `ignores unrelated providers and clears status on shutdown` covers status and working-message cleanup.
 6. Keep all tests hermetic. The test suite uses fake fetch implementations and fake Pi contexts; no live endpoint is required.
+7. Never infer a per-request cache hit from a high TTFT rate. `does not treat missing vLLM cache details as a cache miss` covers the unknown path, and `distinguishes explicit cache misses and fully cached requests` covers explicit zero/full-hit behavior.
 
 ## Conventions
 
@@ -76,7 +78,7 @@ The browser tier is intentionally not applicable: this is a terminal Pi extensio
 - Use environment variables for endpoints and options. Commit placeholders only in `.env.example`.
 - Keep source imports extensionless, matching the existing Pi TypeScript extension style; `tsx` and Pi's loader handle them.
 - Do not add a frontend framework, application server, database, or runtime npm dependency for this terminal extension.
-- Keep measurement labels honest. Do not rename server generation to decode or remove `~` from client/estimated values.
+- Keep measurement labels honest. Do not rename server generation to decode, remove `~` from client/estimated values, or turn missing cache details into a cache miss.
 - Scan staged changes before every commit and run the full gate before pushing.
 
 ## Known issues / TODOs
@@ -84,11 +86,12 @@ The browser tier is intentionally not applicable: this is a terminal Pi extensio
 - True live per-request prefill tok/s requires new vLLM server instrumentation or a provider-specific progress channel; it is deliberately not implemented as a Pi-only estimate.
 - Server metrics can include concurrent requests. `VLLM_MODEL_NAME` helps filter models but cannot provide request identity.
 - Continuous usage and per-request response metrics depend on the vLLM version and server flags.
+- Per-request cached-token details may require `--enable-prompt-tokens-details` on vLLM; the plugin does not change server configuration. Server cache counters are aggregate and are not used for request attribution.
 - The working-message API is global. This extension restores Pi's default message and cannot preserve another extension's custom working message.
 
 ## Testing limitations / unverified
 
-- The tests are mocked and hermetic. No live vLLM `/metrics` response or interactive Pi TUI session has been exercised in this session.
+- The automated tests are mocked and hermetic. Live vLLM `/metrics` responses and interactive Pi TUI behavior still need manual verification.
 - Exact metric availability and label names still need a read-only check against the deployed vLLM version.
 - npm publication is paused because npm authentication/MFA is pending. The package has not been published.
 - No browser tier was run because this is not a web app.

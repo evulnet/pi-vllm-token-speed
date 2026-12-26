@@ -12,6 +12,10 @@ export function formatRate(value: number): string {
   return value.toFixed(1);
 }
 
+function formatCount(value: number): string {
+  return Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
 export function formatLiveStatus(
   state: RequestState,
   serverRates: ServerRates | undefined,
@@ -52,6 +56,21 @@ export function formatFinalStatus(summary: RequestSummary): string {
     const prefix = summary.decodeBasis === "client" ? "~" : "";
     const basis = summary.decodeBasis === "vllm" ? "vLLM" : "client";
     parts.push(`${prefix}${formatRate(summary.decodeRate)} decode tok/s (${basis})`);
+  }
+  const cached = summary.cachedPromptTokens;
+  if (summary.promptTokens > 0 || cached !== undefined) {
+    if (cached === undefined) {
+      parts.push("cache unknown");
+    } else if (cached > 0) {
+      const percentage = summary.promptTokens > 0
+        ? (cached / summary.promptTokens) * 100
+        : 0;
+      parts.push(
+        `cache hit ${formatCount(cached)}/${formatCount(summary.promptTokens)} prompt tok (${percentage.toFixed(1)}%)`,
+      );
+    } else {
+      parts.push(`cache miss (0/${formatCount(summary.promptTokens)} prompt tok)`);
+    }
   }
   if (parts.length === 0) return "request complete";
   return parts.join(" · ");
