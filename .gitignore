@@ -1,0 +1,30 @@
+# dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# secrets and local configuration
+.env
+.env.*
+!.env.example
+config.json
+config.local.yaml
+secrets/
+*.pem
+*.key
+
+# logs and local data
+*.log
+logs/
+data/
+state/
+backups/
+*.db
+*.sqlite
+*.sqlite-*
+
+# editors and operating system
+.DS_Store
+.idea/
+.vscode/
